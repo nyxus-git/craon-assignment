@@ -1,8 +1,8 @@
 # One command: docker compose up --build   (or: make up)
 #
 # mongo + redis + ollama + backend + frontend. Models are pulled once by the
-# ollama-pull job; until they are there the backend falls back to the offline
-# hashing embedder, so the stack still comes up and answers.
+# ollama-pull job before the backend starts, so startup ingest has all models
+# ready (moondream + nomic-embed-text).
 
 services:
   mongo:
@@ -33,8 +33,6 @@ services:
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama
-    ports:
-      - "11434:11434"
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
@@ -67,6 +65,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
     environment:
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: ${MONGO_DB:-craon}
