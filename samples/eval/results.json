@@ -6,11 +6,11 @@
     "citation_accuracy": 0.909,
     "latency_ms": {
       "p50": 6,
-      "p95": 9,
-      "max": 9,
-      "mean": 5
+      "p95": 18,
+      "max": 18,
+      "mean": 8
     },
-    "ran_at": "2026-12-17T20:01:58"
+    "ran_at": "2026-12-17T20:04:41"
   },
   "rows": [
     {
@@ -26,7 +26,7 @@
       "passed": true,
       "detail": "video/inspection_clip.mp4 @ 0s",
       "latency_ms": 9,
-      "answer": "video/inspection_clip.mp4 00:00-00:05. Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logge",
+      "answer": "Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, At 18 seconds the defect is logged and the belt is stopped.",
       "citations": [
         {
           "rel_path": "video/inspection_clip.mp4",
@@ -51,7 +51,7 @@
       "passed": true,
       "detail": "video/inspection_clip.mp4 @ 0s",
       "latency_ms": 6,
-      "answer": "video/inspection_clip.mp4 00:00-00:05. Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logge",
+      "answer": "Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, At 18 seconds the defect is logged and the belt is stopped.",
       "citations": [
         {
           "rel_path": "video/inspection_clip.mp4",
@@ -76,7 +76,7 @@
       "passed": true,
       "detail": "video/inspection_clip.mp4 @ 10s",
       "latency_ms": 6,
-      "answer": "video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logged and the belt is stopped.",
+      "answer": "At 18 seconds the defect is logged and the belt is stopped.",
       "citations": [
         {
           "rel_path": "video/inspection_clip.mp4",
@@ -97,7 +97,7 @@
       "passed": true,
       "detail": "video/training_clip.mp4 @ 0s",
       "latency_ms": 6,
-      "answer": "video/training_clip.mp4 00:00-00:05. Safety training module 2, before entering the warehouse floor, put on the high visibility",
+      "answer": "Safety training module 2, before entering the warehouse floor, put on the high visibility",
       "citations": [
         {
           "rel_path": "video/training_clip.mp4",
@@ -118,7 +118,7 @@
       "passed": true,
       "detail": "audio/standup_notes.m4a @ 0s",
       "latency_ms": 6,
-      "answer": "audio/standup_notes.m4a 00:00-00:07. Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
+      "answer": "Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
       "citations": [
         {
           "rel_path": "audio/standup_notes.m4a",
@@ -138,8 +138,8 @@
       "status": "ok",
       "passed": true,
       "detail": "audio/standup_notes.m4a @ 0s",
-      "latency_ms": 6,
-      "answer": "audio/standup_notes.m4a 00:00-00:07. Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
+      "latency_ms": 15,
+      "answer": "Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
       "citations": [
         {
           "rel_path": "audio/standup_notes.m4a",
@@ -157,8 +157,8 @@
       "status": "ok",
       "passed": true,
       "detail": "images/warehouse_shelf.png (whole file)",
-      "latency_ms": 6,
-      "answer": "images/warehouse_shelf.png (960x540). No visual description available.",
+      "latency_ms": 18,
+      "answer": "No visual description available.",
       "citations": [
         {
           "rel_path": "images/warehouse_shelf.png",
@@ -176,8 +176,8 @@
       "status": "ok",
       "passed": true,
       "detail": "images/lab_bench.png (whole file)",
-      "latency_ms": 6,
-      "answer": "images/lab_bench.png (960x540). No visual description available.",
+      "latency_ms": 10,
+      "answer": "No visual description available.",
       "citations": [
         {
           "rel_path": "images/lab_bench.png",

@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+.cache
+data
+.env
+.env.*
+!.env.example
+*.zip

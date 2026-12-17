@@ -160,7 +160,7 @@ make eval-offline
 | Metric | Result |
 | --- | --- |
 | Citation accuracy | 10 / 11 (91%) |
-| Latency p50 / p95 / max | 6 ms / 9 ms / 9 ms |
+| Latency p50 / p95 / max | 6 ms / 18 ms / 18 ms |
 
 Those numbers were produced with `--offline`, which uses the deterministic
 `fake` provider and the hashing embedder: retrieval, chunking, the agent graph
@@ -174,6 +174,36 @@ The other two image questions pass because their answers are in the filenames.
 With the default docker stack the vision model supplies the caption and this
 question should pass; I could not run Ollama here, so that is unverified. Run
 `make eval` on your machine and put your own numbers in this table.
+
+## What was verified, and what was not
+
+Verified while building this (results, not claims):
+
+- `pytest` - 17 tests pass: chunk ids, transcript grouping, retrieval scoring and
+  scoping, all four agent branches, the approval gate (approve and reject),
+  invented-citation dropping, the HTTP layer, and history surviving a restart.
+- Ingest over `samples/`: 6 files, ffmpeg frame extraction, real faster-whisper
+  transcripts, 0 errors, about 8 s.
+- Eval harness end to end: 10/11 citation accuracy (table above).
+- The API under uvicorn: `/health`, `/api/media`, `/api/chat` with citations, and
+  HTTP range requests on the video (206 Partial Content, so seeking works).
+- The MCP server: handshake and tool listing through a real MCP client.
+- The UI in a headless browser: asked two questions, clicked a citation and the
+  video seeked to 11.5 s, then ran the approval flow and the library went from 6
+  files to 5.
+- `next build` with type checking.
+
+Not verified here, because this machine had no Docker, no local model and no API
+key:
+
+- **`docker compose up` was never run.** The compose file parses and the
+  Dockerfiles mirror the install that was tested, but treat the first `make up`
+  as the real test of the container path.
+- **No real model was called.** Every run above used the deterministic `fake`
+  provider. Prompt quality against llama3.2:3b, its JSON compliance, and
+  moondream's image captions are untested. If a model returns malformed JSON the
+  code falls back to the heuristic route, and an answer with no valid citation
+  becomes "I don't know" rather than an error.
 
 ## Deliberately cut
 

@@ -133,6 +133,15 @@ DESCRIBE_PROMPT = """Describe this image in one or two factual sentences. Mentio
 visible text, numbers, labels, equipment and objects. Do not speculate."""
 
 
+LOCATOR = re.compile(
+    r"^\S+\s+(\d\d:\d\d-\d\d:\d\d|frame \d+ at \d\d:\d\d|\(\d+x\d+\))\.\s*"
+)
+
+
+def _strip_locator(text: str) -> str:
+    return LOCATOR.sub("", text, count=1)
+
+
 def build_catalog(media: list[dict[str, Any]]) -> str:
     if not media:
         return "(empty)"
@@ -384,8 +393,11 @@ class FakeProvider(_Base):
             )
         scored.sort(key=lambda row: row[0], reverse=True)
         keep = scored[:2]
+        # Drop the "<path> 00:00-00:05." locator prefix so the quoted text reads
+        # like an answer; the locator is still visible in the citation chip.
+        quoted = [_strip_locator(body) for _, _, body in keep]
         return AnswerResult(
-            answer=" ".join(body for _, _, body in keep)[:600],
+            answer=" ".join(quoted)[:600],
             citations=[chunk_id for _, chunk_id, _ in keep],
             grounded=True,
         )
