@@ -1,0 +1,229 @@
+{
+  "summary": {
+    "mode": "offline",
+    "questions": 11,
+    "passed": 10,
+    "citation_accuracy": 0.909,
+    "latency_ms": {
+      "p50": 6,
+      "p95": 9,
+      "max": 9,
+      "mean": 5
+    },
+    "ran_at": "2026-12-17T20:01:58"
+  },
+  "rows": [
+    {
+      "id": "q01",
+      "question": "What problem was found on the conveyor belt inspection?",
+      "expected": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 0,
+        "t_end": 24
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "video/inspection_clip.mp4 @ 0s",
+      "latency_ms": 9,
+      "answer": "video/inspection_clip.mp4 00:00-00:05. Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logge",
+      "citations": [
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 0.0
+        },
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 10.48
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "question": "At what point in the clip is the belt tension checked?",
+      "expected": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 3,
+        "t_end": 12
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "video/inspection_clip.mp4 @ 0s",
+      "latency_ms": 6,
+      "answer": "video/inspection_clip.mp4 00:00-00:05. Conveyor belt inspection on line 3. At 6 seconds the technician checks the belt tension, video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logge",
+      "citations": [
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 0.0
+        },
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 10.48
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "question": "What happened after the defect was logged?",
+      "expected": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 14,
+        "t_end": 24
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "video/inspection_clip.mp4 @ 10s",
+      "latency_ms": 6,
+      "answer": "video/inspection_clip.mp4 00:10-00:15. At 18 seconds the defect is logged and the belt is stopped.",
+      "citations": [
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 10.48
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "question": "What must be worn before entering the warehouse floor?",
+      "expected": {
+        "kind": "citation",
+        "file": "video/training_clip.mp4",
+        "t_start": 0,
+        "t_end": 16
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "video/training_clip.mp4 @ 0s",
+      "latency_ms": 6,
+      "answer": "video/training_clip.mp4 00:00-00:05. Safety training module 2, before entering the warehouse floor, put on the high visibility",
+      "citations": [
+        {
+          "rel_path": "video/training_clip.mp4",
+          "start_s": 0.0
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "question": "What is wrong with pump P-204?",
+      "expected": {
+        "kind": "citation",
+        "file": "audio/standup_notes.m4a",
+        "t_start": 0,
+        "t_end": 10
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "audio/standup_notes.m4a @ 0s",
+      "latency_ms": 6,
+      "answer": "audio/standup_notes.m4a 00:00-00:07. Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
+      "citations": [
+        {
+          "rel_path": "audio/standup_notes.m4a",
+          "start_s": 0.0
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "question": "When is the maintenance booked for the pump?",
+      "expected": {
+        "kind": "citation",
+        "file": "audio/standup_notes.m4a",
+        "t_start": 4,
+        "t_end": 16
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "audio/standup_notes.m4a @ 0s",
+      "latency_ms": 6,
+      "answer": "audio/standup_notes.m4a 00:00-00:07. Morning Standup on Thursday, pump P204 is showing vibration above the limit. Maintenance booked it for Friday at 9.",
+      "citations": [
+        {
+          "rel_path": "audio/standup_notes.m4a",
+          "start_s": 0.0
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "question": "Which shelf holds the inventory count?",
+      "expected": {
+        "kind": "citation",
+        "file": "images/warehouse_shelf.png"
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "images/warehouse_shelf.png (whole file)",
+      "latency_ms": 6,
+      "answer": "images/warehouse_shelf.png (960x540). No visual description available.",
+      "citations": [
+        {
+          "rel_path": "images/warehouse_shelf.png",
+          "start_s": null
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "question": "When is the lab bench calibration due?",
+      "expected": {
+        "kind": "citation",
+        "file": "images/lab_bench.png"
+      },
+      "status": "ok",
+      "passed": true,
+      "detail": "images/lab_bench.png (whole file)",
+      "latency_ms": 6,
+      "answer": "images/lab_bench.png (960x540). No visual description available.",
+      "citations": [
+        {
+          "rel_path": "images/lab_bench.png",
+          "start_s": null
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "question": "Which vehicle has low tyre pressure?",
+      "expected": {
+        "kind": "citation",
+        "file": "images/delivery_van.png"
+      },
+      "status": "unknown",
+      "passed": false,
+      "detail": "no citations (status=unknown)",
+      "latency_ms": 6,
+      "answer": "I don't know. Nothing in the 6 indexed file(s) answers that, and I won't guess.",
+      "citations": []
+    },
+    {
+      "id": "q10",
+      "question": "What is the capital city of France?",
+      "expected": {
+        "kind": "no_answer"
+      },
+      "status": "unknown",
+      "passed": true,
+      "detail": "said it does not know",
+      "latency_ms": 6,
+      "answer": "I don't know. I found nothing in your media that supports an answer to that.",
+      "citations": []
+    },
+    {
+      "id": "q11",
+      "question": "And the other one?",
+      "expected": {
+        "kind": "clarify"
+      },
+      "status": "clarify",
+      "passed": true,
+      "detail": "asked for clarification",
+      "latency_ms": 1,
+      "answer": "Which file do you mean? I can search - audio/standup_notes.m4a (audio - 14s), - images/delivery_van.png (image - 960x540), - images/lab_bench.png (image - 960x540), - images/warehouse_shelf.png (image",
+      "citations": []
+    }
+  ]
+}

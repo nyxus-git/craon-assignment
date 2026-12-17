@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.local
+.env.*.local
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+.next/
+out/
+npm-debug.log*
+*.tsbuildinfo
+
+# generated / local state
+.cache/
+data/
+*.log
+.DS_Store

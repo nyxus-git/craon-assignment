@@ -1,0 +1,102 @@
+{
+  "questions": [
+    {
+      "id": "q01",
+      "question": "What problem was found on the conveyor belt inspection?",
+      "expect": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 0,
+        "t_end": 24
+      }
+    },
+    {
+      "id": "q02",
+      "question": "At what point in the clip is the belt tension checked?",
+      "expect": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 3,
+        "t_end": 12
+      }
+    },
+    {
+      "id": "q03",
+      "question": "What happened after the defect was logged?",
+      "expect": {
+        "kind": "citation",
+        "file": "video/inspection_clip.mp4",
+        "t_start": 14,
+        "t_end": 24
+      }
+    },
+    {
+      "id": "q04",
+      "question": "What must be worn before entering the warehouse floor?",
+      "expect": {
+        "kind": "citation",
+        "file": "video/training_clip.mp4",
+        "t_start": 0,
+        "t_end": 16
+      }
+    },
+    {
+      "id": "q05",
+      "question": "What is wrong with pump P-204?",
+      "expect": {
+        "kind": "citation",
+        "file": "audio/standup_notes.m4a",
+        "t_start": 0,
+        "t_end": 10
+      }
+    },
+    {
+      "id": "q06",
+      "question": "When is the maintenance booked for the pump?",
+      "expect": {
+        "kind": "citation",
+        "file": "audio/standup_notes.m4a",
+        "t_start": 4,
+        "t_end": 16
+      }
+    },
+    {
+      "id": "q07",
+      "question": "Which shelf holds the inventory count?",
+      "expect": {
+        "kind": "citation",
+        "file": "images/warehouse_shelf.png"
+      }
+    },
+    {
+      "id": "q08",
+      "question": "When is the lab bench calibration due?",
+      "expect": {
+        "kind": "citation",
+        "file": "images/lab_bench.png"
+      }
+    },
+    {
+      "id": "q09",
+      "question": "Which vehicle has low tyre pressure?",
+      "expect": {
+        "kind": "citation",
+        "file": "images/delivery_van.png"
+      }
+    },
+    {
+      "id": "q10",
+      "question": "What is the capital city of France?",
+      "expect": {
+        "kind": "no_answer"
+      }
+    },
+    {
+      "id": "q11",
+      "question": "And the other one?",
+      "expect": {
+        "kind": "clarify"
+      }
+    }
+  ]
+}
