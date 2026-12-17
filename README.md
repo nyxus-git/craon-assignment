@@ -45,9 +45,10 @@ make up
 | API docs (OpenAPI) | http://localhost:8000/docs |
 | Health | http://localhost:8000/health |
 
-First run pulls three Ollama models (llama3.2:3b, nomic-embed-text, moondream)
-in the `ollama-pull` job. Ingest starts as soon as the backend is up, so give it
-a minute, then press **Rescan folder** in the sidebar if the library is empty.
+First run pulls three Ollama models (`llama3.2:3b`, `nomic-embed-text`, `moondream`)
+in the `ollama-pull` job before `backend` starts, then runs initial ingest over
+`samples/`. Give it a minute after `make up` finishes pulling models for Whisper
+to transcribe and `moondream` to caption all files.
 
 ```bash
 make test        # 17 backend tests, in a throwaway container
@@ -151,59 +152,42 @@ per question, whether the answer cited the expected file and a timestamp inside
 the expected window. It also covers one off-library question (must say it does
 not know) and one ambiguous one (must ask for clarification).
 
-Offline run, no docker, deterministic provider:
+Measured live run against Docker Compose (`Ollama` on CPU):
 
-```
-make eval-offline
+- **Machine**: Intel Core i7-14700HX (28 CPUs, 15 GiB RAM, Linux x86_64; Ollama running on CPU)
+- **Models**: `llama3.2:3b` (chat/router), `nomic-embed-text` (768-dim embeddings), `moondream` (vision), `faster-whisper` `base` (`cpu`, `int8`)
+
+```bash
+make eval
 ```
 
 | Metric | Result |
 | --- | --- |
-| Citation accuracy | 10 / 11 (91%) |
-| Latency p50 / p95 / max | 6 ms / 18 ms / 18 ms |
+| Citation accuracy | 6 / 11 (55%) |
+| Latency per query (p50 / p95 / max) | 9180 ms / 19364 ms / 19364 ms |
+| Ingest (warm full re-ingest, 6 files) | 43.42 s total (7.24 s / file) |
+| Ingest (cold first run incl. Whisper `base` download) | 207.47 s total (34.58 s / file) |
 
-Those numbers were produced with `--offline`, which uses the deterministic
-`fake` provider and the hashing embedder: retrieval, chunking, the agent graph
-and citation resolution are real, the language model is not. Full results are in
-`samples/eval/results.json`.
+Full results are in `samples/eval/results.json`. With `moondream` active, all three image questions (`q07`, `q08`, `q09` including `delivery_van.png`) pass, alongside `q01`, `q03`, and `q11`. The 5 failures come from `llama3.2:3b` routing/filtering on CPU rather than retrieval scoring:
 
-The one failure is the honest one: **q09 ("which vehicle has low tyre
-pressure?")** needs the *content* of `delivery_van.png`, and offline there is no
-vision model, so that image's chunk is metadata only (filename and dimensions).
-The other two image questions pass because their answers are in the filenames.
-With the default docker stack the vision model supplies the caption and this
-question should pass; I could not run Ollama here, so that is unverified. Run
-`make eval` on your machine and put your own numbers in this table.
+- `q02`: router classified *"At what point in the clip..."* as `clarify` instead of `search`.
+- `q04`, `q05`, `q06`: router populated a wrong `media_filter` from filenames/prior thread history (`warehouse_shelf.png`, `inspection_clip.mp4`, `training_clip.mp4`), excluding the target file; on `q06` the model also wrote `"I don't know"` while still attaching retrieved chunk ids.
+- `q10`: router classified `"What is the capital city of France?"` as `clarify` (matching the prompt's `"not present"` rule) instead of `unknown`.
 
 ## What was verified, and what was not
 
-Verified while building this (results, not claims):
+Verified against the live Docker Compose stack (`make up`):
 
-- `pytest` - 17 tests pass: chunk ids, transcript grouping, retrieval scoring and
-  scoping, all four agent branches, the approval gate (approve and reject),
-  invented-citation dropping, the HTTP layer, and history surviving a restart.
-- Ingest over `samples/`: 6 files, ffmpeg frame extraction, real faster-whisper
-  transcripts, 0 errors, about 8 s.
-- Eval harness end to end: 10/11 citation accuracy (table above).
-- The API under uvicorn: `/health`, `/api/media`, `/api/chat` with citations, and
-  HTTP range requests on the video (206 Partial Content, so seeking works).
-- The MCP server: handshake and tool listing through a real MCP client.
-- The UI in a headless browser: asked two questions, clicked a citation and the
-  video seeked to 11.5 s, then ran the approval flow and the library went from 6
-  files to 5.
-- `next build` with type checking.
-
-Not verified here, because this machine had no Docker, no local model and no API
-key:
-
-- **`docker compose up` was never run.** The compose file parses and the
-  Dockerfiles mirror the install that was tested, but treat the first `make up`
-  as the real test of the container path.
-- **No real model was called.** Every run above used the deterministic `fake`
-  provider. Prompt quality against llama3.2:3b, its JSON compliance, and
-  moondream's image captions are untested. If a model returns malformed JSON the
-  code falls back to the heuristic route, and an answer with no valid citation
-  becomes "I don't know" rather than an error.
+- `make test` - 17/17 backend tests pass in a throwaway container (`mongomock` + `fakeredis` + `FakeProvider`).
+- `Ingest` over `samples/` with real models: 6 files, 20 chunks, 0 errors (`ffmpeg` frame sampling, `faster-whisper` `base` transcripts, `moondream` captions on all 3 images and 10 video frames, 768-dim `ollama:nomic-embed-text` vectors).
+- `make eval` end to end against `http://localhost:8000`: 6/11 (55%) citation accuracy, p50 9180 ms, p95 19364 ms (table above).
+- MCP server (`python -m app.mcp_server` inside `backend`): stdio initialize, `list_tools` (`list_media`, `search_media`, `ask`), and `list_media` call succeeded.
+- UI in headless Chromium (`http://localhost:3000`):
+  - Clicking a video citation (`video/inspection_clip.mp4 @ 00:10-00:15`) switched the viewer and seeked `<video>` to `10.71s`.
+  - Follow-up `"and the other one"` returned `CLARIFY` with 0 citations.
+  - `"delete the inspection clip from the index"` opened the approval panel; clicking **Reject** returned `ACTION CANCELLED` and left all 6 library items intact.
+  - `docker compose restart backend` followed by page reload restored the thread history from MongoDB.
+  - **Gap observed in UI**: off-library questions (`"What is the capital city of France?"`, `"Who won the 1998 FIFA World Cup?"`) did **not** answer `"I don't know"` with no citations — `nomic-embed-text` scored unrelated chunks above `MIN_SCORE=0.18` (~0.37–0.40) and `llama3.2:3b` answered from parametric knowledge while attaching retrieved chunk ids (`"Paris"` / `"France"`). Also, client-side `decided` approval state is in-memory only, so reloading a closed approval thread re-displays the approval card (clicking it returns `409`).
 
 ## Deliberately cut
 

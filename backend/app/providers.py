@@ -129,8 +129,7 @@ CLARIFY_PROMPT = """You ask one short clarifying question. The user asked someth
 assistant cannot act on yet. Ask a single specific question that would let it search
 the media library. Reply with the question only, no quotes, no preamble."""
 
-DESCRIBE_PROMPT = """Describe this image in one or two factual sentences. Mention any
-visible text, numbers, labels, equipment and objects. Do not speculate."""
+DESCRIBE_PROMPT = "Describe this image and list any visible text."
 
 
 LOCATOR = re.compile(

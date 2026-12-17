@@ -15,6 +15,8 @@ COPY backend/requirements.txt backend/requirements-dev.txt ./
 RUN pip install -r requirements.txt
 
 COPY backend/app ./app
+COPY backend/tests ./tests
+COPY backend/pytest.ini ./pytest.ini
 COPY scripts ./scripts
 COPY samples/eval ./samples/eval
 
