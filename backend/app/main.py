@@ -9,17 +9,24 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .agent import build_graph, resume_approval, run_turn, to_citations
+from .agent import AgentState, build_graph, resume_approval, run_turn, to_citations
 from .config import Settings, get_settings
 from .db import Store
 from .ingest import AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, Ingestor
-from .models import ApprovalDecision, ChatRequest, ChatResponse, MediaItem, PendingApproval
+from .models import (
+    ApprovalDecision,
+    ChatRequest,
+    ChatResponse,
+    Citation,
+    MediaItem,
+    PendingApproval,
+)
 from .providers import build_provider, embedder_name
 
 
@@ -44,7 +51,7 @@ class Runtime:
         def worker() -> None:
             try:
                 self.ingestor.run(job_id, force=force, targets=targets)
-            except Exception as exc:  # surface it in the job record
+            except Exception as exc:  # noqa: BLE001 - surface worker failure in job status
                 self.store.set_job(job_id, {"job_id": job_id, "status": "error", "error": str(exc)})
 
         threading.Thread(target=worker, daemon=True, name="ingest").start()
@@ -55,14 +62,14 @@ runtime: Runtime | None = None
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     global runtime
     settings = get_settings()
     runtime = Runtime(settings)
     mount_static(settings)
     try:
         runtime.store.ensure_indexes()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - keep API up if Mongo is temporarily unreachable
         print(f"[startup] mongo not ready: {exc}", flush=True)
     if settings.ingest_on_startup:
         runtime.start_ingest()
@@ -129,6 +136,35 @@ def list_media() -> list[MediaItem]:
     return [MediaItem(**doc) for doc in rt().store.list_media()]
 
 
+@app.delete("/api/media/{media_id}")
+def delete_media_item(media_id: str) -> dict[str, Any]:
+    """Remove a media item from MongoDB, its extracted frames, and (for uploads) its local file."""
+    r = rt()
+    doc = r.store.get_media(media_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="unknown media")
+
+    deleted_chunks = r.store.delete_media(media_id)
+    shutil.rmtree(Path(r.settings.data_dir) / "frames" / media_id, ignore_errors=True)
+
+    file_removed = False
+    rel_path = doc.get("rel_path") or ""
+    if rel_path.startswith("uploads/"):
+        uploads_root = (Path(r.settings.data_dir) / "uploads").resolve()
+        target = (uploads_root / rel_path.removeprefix("uploads/")).resolve()
+        if target.is_relative_to(uploads_root) and target.is_file():
+            target.unlink()
+            file_removed = True
+
+    return {
+        "deleted": True,
+        "media_id": media_id,
+        "rel_path": rel_path,
+        "deleted_chunks": deleted_chunks,
+        "file_removed": file_removed,
+    }
+
+
 @app.post("/api/ingest")
 def trigger_ingest() -> dict[str, Any]:
     return {"job_id": rt().start_ingest()}
@@ -142,7 +178,7 @@ def _safe_filename(raw_name: str) -> tuple[str, str]:
 
 
 @app.post("/api/upload")
-def upload_media(files: list[UploadFile] = File(...)) -> dict[str, Any]:
+def upload_media(files: Annotated[list[UploadFile], File()]) -> dict[str, Any]:
     """Save user-selected local files into DATA_DIR/uploads (never cloud storage) and ingest them."""
     if not files:
         raise HTTPException(status_code=400, detail="no files provided")
@@ -151,7 +187,9 @@ def upload_media(files: list[UploadFile] = File(...)) -> dict[str, Any]:
     uploads_root = Path(r.settings.data_dir) / "uploads"
     uploads_root.mkdir(parents=True, exist_ok=True)
 
-    targets: list[tuple[Path, str]] = []
+    # Validate every file before writing anything to disk, and disambiguate colliding names in one batch.
+    planned: list[tuple[UploadFile, Path, str]] = []
+    used_names: set[str] = set()
     for upload in files:
         clean_name, ext = _safe_filename(upload.filename or "")
         if ext not in allowed:
@@ -159,10 +197,20 @@ def upload_media(files: list[UploadFile] = File(...)) -> dict[str, Any]:
                 status_code=400,
                 detail=f"unsupported file type for '{upload.filename}': {ext or 'none'}",
             )
-        dest = uploads_root / clean_name
+        stem = Path(clean_name).stem
+        candidate = clean_name
+        suffix_idx = 2
+        while candidate in used_names:
+            candidate = f"{stem}_{suffix_idx}{ext}"
+            suffix_idx += 1
+        used_names.add(candidate)
+        planned.append((upload, uploads_root / candidate, f"uploads/{candidate}"))
+
+    targets: list[tuple[Path, str]] = []
+    for upload, dest, rel in planned:
         with dest.open("wb") as out:
             shutil.copyfileobj(upload.file, out)
-        targets.append((dest, f"uploads/{clean_name}"))
+        targets.append((dest, rel))
 
     job_id = r.start_ingest(targets=targets, force=True)
     return {"job_id": job_id, "uploaded": [rel for _, rel in targets]}
@@ -207,10 +255,10 @@ def approval(thread_id: str, decision: ApprovalDecision) -> ChatResponse:
     return _finish_turn(r, thread_id, state, started)
 
 
-def _finish_turn(r: Runtime, thread_id: str, state: dict[str, Any], started: float) -> ChatResponse:
+def _finish_turn(r: Runtime, thread_id: str, state: AgentState, started: float) -> ChatResponse:
     retrieved = {c["chunk_id"]: c for c in (state.get("retrieved") or [])}
     cited = [retrieved[cid] for cid in (state.get("citation_ids") or []) if cid in retrieved]
-    citations = to_citations(cited)
+    raw_citations = to_citations(cited)
     approval = None
     pending = state.get("pending_action")
     if state.get("status") == "awaiting_approval" and pending:
@@ -233,13 +281,19 @@ def _finish_turn(r: Runtime, thread_id: str, state: dict[str, Any], started: flo
             }
         )
 
+    raw_status = state.get("status", "ok")
+    valid_statuses = ("ok", "clarify", "unknown", "awaiting_approval", "action_done", "action_cancelled")
+    status = cast(
+        Literal["ok", "clarify", "unknown", "awaiting_approval", "action_done", "action_cancelled"],
+        raw_status if raw_status in valid_statuses else "ok",
+    )
     latency_ms = int((time.time() - started) * 1000)
     r.store.add_message(
         thread_id,
         "assistant",
         state.get("answer", ""),
-        status=state.get("status"),
-        citations=citations,
+        status=status,
+        citations=raw_citations,
         approval=approval.model_dump() if approval else None,
         latency_ms=latency_ms,
         trace=state.get("trace") or [],
@@ -247,8 +301,8 @@ def _finish_turn(r: Runtime, thread_id: str, state: dict[str, Any], started: flo
     return ChatResponse(
         thread_id=thread_id,
         message=state.get("answer", ""),
-        status=state.get("status", "ok"),
-        citations=citations,
+        status=status,
+        citations=[Citation(**c) for c in raw_citations],
         approval=approval,
         intent=state.get("intent"),
         latency_ms=latency_ms,

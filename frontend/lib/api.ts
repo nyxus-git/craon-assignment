@@ -18,6 +18,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   media: () => request<MediaItem[]>("/api/media"),
+  deleteMedia: (mediaId: string) =>
+    request<{
+      deleted: boolean;
+      media_id: string;
+      rel_path: string;
+      deleted_chunks: number;
+      file_removed: boolean;
+    }>(`/api/media/${encodeURIComponent(mediaId)}`, { method: "DELETE" }),
   health: () => request<Record<string, unknown>>("/health"),
   threads: () =>
     request<{ thread_id: string; title: string; updated_at: number }[]>("/api/threads"),

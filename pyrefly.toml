@@ -1,0 +1,6 @@
+preset = "basic"
+project-includes = ["backend"]
+project-excludes = ["backend/.venv"]
+search-path = ["backend"]
+python-interpreter-path = "backend/.venv/bin/python"
+python-version = "3.11"

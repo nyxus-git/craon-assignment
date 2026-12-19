@@ -245,6 +245,19 @@ export default function Page() {
     }
   }
 
+  async function removeMedia(item: MediaItem) {
+    if (busy) return;
+    setError(null);
+    try {
+      await api.deleteMedia(item.media_id);
+      setSelected((prev) => prev.filter((id) => id !== item.media_id));
+      setActiveCitation((prev) => (prev?.media_id === item.media_id ? null : prev));
+      await loadMedia();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   function newChat() {
     setThreadId(null);
     setMessages([]);
@@ -269,6 +282,7 @@ export default function Page() {
         onIngest={ingest}
         onUpload={upload}
         onPreview={previewMedia}
+        onDelete={(item) => void removeMedia(item)}
         busy={busy}
         progress={ingestProgress}
       />

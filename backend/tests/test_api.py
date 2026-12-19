@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
-import mongomock
-import pytest
-from fastapi.testclient import TestClient
+import base64
+import time
+from pathlib import Path
+from typing import Any
 
+import fakeredis
+import mongomock
 from app import main
 from app.config import Settings
 from app.db import Store
+from app.providers import FakeProvider
 from app.retrieval import embed_texts
+from fastapi.testclient import TestClient
 
-def _make_client(monkeypatch, tmp_path, mongo=None):
+
+def _make_client(
+    monkeypatch: Any, tmp_path: Path, mongo: mongomock.MongoClient[Any] | None = None
+) -> tuple[TestClient, Store, Settings]:
     """Build an app bound to one fake Mongo, so a second client can "restart"."""
     mongo = mongo or mongomock.MongoClient()
     settings = Settings(
@@ -24,16 +32,14 @@ def _make_client(monkeypatch, tmp_path, mongo=None):
     store = Store(
         settings,
         mongo_client=mongo,
-        redis_client=__import__("fakeredis").FakeRedis(decode_responses=True),
+        redis_client=fakeredis.FakeRedis(decode_responses=True),
     )
     monkeypatch.setattr(main, "Store", lambda s: store)
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     return TestClient(main.app), store, settings
 
 
-def _seed(store, settings):
-    from app.providers import FakeProvider
-
+def _seed(store: Store, settings: Settings) -> None:
     provider = FakeProvider(settings)
     text = (
         "audio/standup_notes.m4a 00:00-00:08. pump P 204 is showing vibration above the "
@@ -129,14 +135,11 @@ def test_approval_endpoint_runs_the_action_once(monkeypatch, tmp_path):
         assert again.status_code == 409
 
 
-def test_upload_endpoint_saves_locally_and_indexes(monkeypatch, tmp_path):
-    import base64
-    import time
-
+def test_upload_endpoint_saves_locally_and_indexes(monkeypatch: Any, tmp_path: Path) -> None:
     png_bytes = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
     )
-    client, store, settings = _make_client(monkeypatch, tmp_path)
+    client, _, _ = _make_client(monkeypatch, tmp_path)
     with client:
         bad = client.post("/api/upload", files={"files": ("notes.txt", b"hello", "text/plain")})
         assert bad.status_code == 400
@@ -146,14 +149,25 @@ def test_upload_endpoint_saves_locally_and_indexes(monkeypatch, tmp_path):
         body = res.json()
         assert body["uploaded"] == ["uploads/test_photo.png"]
 
+        job: dict[str, Any] = {}
         for _ in range(50):
             job = client.get(f"/api/ingest/{body['job_id']}").json()
-            if job["status"] in ("done", "error"):
+            if job.get("status") in ("done", "error"):
                 break
             time.sleep(0.05)
-        assert job["status"] == "done"
-        assert job["errors"] == []
+        assert job.get("status") == "done"
+        assert job.get("errors") == []
 
         media = client.get("/api/media").json()
         assert any(item["rel_path"] == "uploads/test_photo.png" for item in media)
         assert (tmp_path / "data" / "uploads" / "test_photo.png").exists()
+
+        uploaded_item = next(item for item in media if item["rel_path"] == "uploads/test_photo.png")
+        deleted = client.delete(f"/api/media/{uploaded_item['media_id']}")
+        assert deleted.status_code == 200
+        assert deleted.json()["file_removed"] is True
+        assert not (tmp_path / "data" / "uploads" / "test_photo.png").exists()
+        assert not any(
+            item["media_id"] == uploaded_item["media_id"] for item in client.get("/api/media").json()
+        )
+        assert client.delete(f"/api/media/{uploaded_item['media_id']}").status_code == 404

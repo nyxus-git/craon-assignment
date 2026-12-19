@@ -220,6 +220,7 @@ ffmpeg plus a local TTS, so nothing copyrighted ships here. Rebuild them with
 | `POST` | `/api/chat` | ask a question, optionally scoped to `media_ids` |
 | `POST` | `/api/chat/{thread_id}/approval` | approve or reject a pending action |
 | `GET` | `/api/media` | what is indexed |
+| `DELETE` | `/api/media/{media_id}` | delete an uploaded file (or unindex a sample) + its chunks/frames |
 | `POST` | `/api/upload` | upload local media files into `/data/uploads` and index them |
 | `POST` | `/api/ingest` | rescan the folder |
 | `GET` | `/api/ingest/{job_id}` | ingest progress |

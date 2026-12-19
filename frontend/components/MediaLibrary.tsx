@@ -27,6 +27,7 @@ export function MediaLibrary({
   onIngest,
   onUpload,
   onPreview,
+  onDelete,
   busy,
   progress,
 }: {
@@ -37,6 +38,7 @@ export function MediaLibrary({
   onIngest: () => void;
   onUpload: (files: FileList) => void;
   onPreview: (item: MediaItem) => void;
+  onDelete: (item: MediaItem) => void;
   busy: boolean;
   progress: IngestProgress | null;
 }) {
@@ -86,14 +88,30 @@ export function MediaLibrary({
                     )}
                   </span>
                 </label>
-                <button
-                  type="button"
-                  className="open-btn"
-                  title={`Open ${item.rel_path}`}
-                  onClick={() => onPreview(item)}
-                >
-                  Open
-                </button>
+                <div className="item-actions">
+                  <button
+                    type="button"
+                    className="open-btn"
+                    title={`Open ${item.rel_path}`}
+                    onClick={() => onPreview(item)}
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    className="del-btn"
+                    disabled={busy}
+                    aria-label={`Delete ${item.rel_path}`}
+                    title={
+                      item.rel_path.startsWith("uploads/")
+                        ? `Delete ${item.rel_path}`
+                        : `Remove ${item.rel_path} from index (Rescan restores sample)`
+                    }
+                    onClick={() => onDelete(item)}
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
             );
           })}

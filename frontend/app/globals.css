@@ -90,16 +90,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
   min-width: 0;
 }
 
-.open-btn {
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.open-btn, .del-btn {
   background: transparent;
   border: 1px solid var(--line);
   border-radius: 6px;
-  color: var(--accent);
   font-size: 11px;
   padding: 3px 7px;
   flex-shrink: 0;
 }
+.open-btn { color: var(--accent); }
 .open-btn:hover { border-color: var(--accent); background: var(--accent-dim); }
+.del-btn { color: var(--muted); padding: 3px 6px; font-weight: 600; line-height: 1; }
+.del-btn:hover:not(:disabled) { color: var(--err); border-color: var(--err); background: rgba(255, 107, 107, 0.12); }
+.del-btn:disabled { opacity: 0.4; cursor: default; }
 
 .media-item:hover { border-color: var(--line); }
 .media-item.selected { border-color: var(--accent); background: var(--accent-dim); }
