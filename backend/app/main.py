@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import shutil
 import threading
 import time
 import uuid
@@ -9,14 +11,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .agent import build_graph, resume_approval, run_turn, to_citations
 from .config import Settings, get_settings
 from .db import Store
-from .ingest import Ingestor
+from .ingest import AUDIO_EXT, IMAGE_EXT, VIDEO_EXT, Ingestor
 from .models import ApprovalDecision, ChatRequest, ChatResponse, MediaItem, PendingApproval
 from .providers import build_provider, embedder_name
 
@@ -30,13 +32,18 @@ class Runtime:
         self.graph = build_graph(self.store, self.provider, settings)
         self.ingest_job: str | None = None
 
-    def start_ingest(self) -> str:
+    def start_ingest(
+        self,
+        *,
+        targets: list[tuple[Path, str]] | None = None,
+        force: bool = False,
+    ) -> str:
         job_id = uuid.uuid4().hex[:12]
         self.ingest_job = job_id
 
         def worker() -> None:
             try:
-                self.ingestor.run(job_id)
+                self.ingestor.run(job_id, force=force, targets=targets)
             except Exception as exc:  # surface it in the job record
                 self.store.set_job(job_id, {"job_id": job_id, "status": "error", "error": str(exc)})
 
@@ -76,12 +83,15 @@ def rt() -> Runtime:
 
 
 def mount_static(settings: Settings) -> None:
-    """Serve the media files and extracted frames for playback and thumbnails."""
+    """Serve the media files, local uploads, and extracted frames for playback and thumbnails."""
     if app.state.static_mounted:
         return
     media_root = Path(settings.ingest_dir)
+    uploads_root = Path(settings.data_dir) / "uploads"
     frames_root = Path(settings.data_dir) / "frames"
+    uploads_root.mkdir(parents=True, exist_ok=True)
     frames_root.mkdir(parents=True, exist_ok=True)
+    app.mount("/media/uploads", StaticFiles(directory=str(uploads_root)), name="uploads")
     if media_root.exists():
         app.mount("/media", StaticFiles(directory=str(media_root)), name="media")
     app.mount("/frames", StaticFiles(directory=str(frames_root)), name="frames")
@@ -122,6 +132,40 @@ def list_media() -> list[MediaItem]:
 @app.post("/api/ingest")
 def trigger_ingest() -> dict[str, Any]:
     return {"job_id": rt().start_ingest()}
+
+
+def _safe_filename(raw_name: str) -> tuple[str, str]:
+    base = Path(raw_name or "").name
+    ext = Path(base).suffix.lower()
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(base).stem).strip("_") or "upload"
+    return f"{stem}{ext}", ext
+
+
+@app.post("/api/upload")
+def upload_media(files: list[UploadFile] = File(...)) -> dict[str, Any]:
+    """Save user-selected local files into DATA_DIR/uploads (never cloud storage) and ingest them."""
+    if not files:
+        raise HTTPException(status_code=400, detail="no files provided")
+    r = rt()
+    allowed = IMAGE_EXT | VIDEO_EXT | AUDIO_EXT
+    uploads_root = Path(r.settings.data_dir) / "uploads"
+    uploads_root.mkdir(parents=True, exist_ok=True)
+
+    targets: list[tuple[Path, str]] = []
+    for upload in files:
+        clean_name, ext = _safe_filename(upload.filename or "")
+        if ext not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail=f"unsupported file type for '{upload.filename}': {ext or 'none'}",
+            )
+        dest = uploads_root / clean_name
+        with dest.open("wb") as out:
+            shutil.copyfileobj(upload.file, out)
+        targets.append((dest, f"uploads/{clean_name}"))
+
+    job_id = r.start_ingest(targets=targets, force=True)
+    return {"job_id": job_id, "uploaded": [rel for _, rel in targets]}
 
 
 @app.get("/api/ingest/{job_id}")

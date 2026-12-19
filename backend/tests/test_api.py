@@ -127,3 +127,33 @@ def test_approval_endpoint_runs_the_action_once(monkeypatch, tmp_path):
             json={"approval_id": approval_id, "approved": True},
         )
         assert again.status_code == 409
+
+
+def test_upload_endpoint_saves_locally_and_indexes(monkeypatch, tmp_path):
+    import base64
+    import time
+
+    png_bytes = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    client, store, settings = _make_client(monkeypatch, tmp_path)
+    with client:
+        bad = client.post("/api/upload", files={"files": ("notes.txt", b"hello", "text/plain")})
+        assert bad.status_code == 400
+
+        res = client.post("/api/upload", files={"files": ("test photo.png", png_bytes, "image/png")})
+        assert res.status_code == 200
+        body = res.json()
+        assert body["uploaded"] == ["uploads/test_photo.png"]
+
+        for _ in range(50):
+            job = client.get(f"/api/ingest/{body['job_id']}").json()
+            if job["status"] in ("done", "error"):
+                break
+            time.sleep(0.05)
+        assert job["status"] == "done"
+        assert job["errors"] == []
+
+        media = client.get("/api/media").json()
+        assert any(item["rel_path"] == "uploads/test_photo.png" for item in media)
+        assert (tmp_path / "data" / "uploads" / "test_photo.png").exists()

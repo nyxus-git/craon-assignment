@@ -114,18 +114,43 @@ export default function Page() {
     }
   }
 
+  async function pollIngest(jobId: string) {
+    for (let i = 0; i < 240; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const job = await api.job(jobId);
+      setIngestStatus(`ingest ${job.status} ${job.done ?? 0}/${job.total ?? 0}`);
+      if (job.status === "done" || job.status === "error") {
+        if (job.status === "error") setError(String(job.error ?? "ingest failed"));
+        break;
+      }
+    }
+    await loadMedia();
+  }
+
   async function ingest() {
     setBusy(true);
+    setError(null);
     setIngestStatus("scanning...");
     try {
       const { job_id } = await api.ingest();
-      for (let i = 0; i < 120; i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        const job = await api.job(job_id);
-        setIngestStatus(`ingest ${job.status} ${job.done ?? 0}/${job.total ?? 0}`);
-        if (job.status === "done" || job.status === "error") break;
-      }
-      await loadMedia();
+      await pollIngest(job_id);
+      setIngestStatus(null);
+    } catch (err) {
+      setError((err as Error).message);
+      setIngestStatus(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function upload(files: FileList) {
+    setBusy(true);
+    setError(null);
+    setIngestStatus(`uploading ${files.length} file${files.length > 1 ? "s" : ""}...`);
+    try {
+      const { job_id } = await api.upload(files);
+      setIngestStatus("indexing uploaded files...");
+      await pollIngest(job_id);
       setIngestStatus(null);
     } catch (err) {
       setError((err as Error).message);
@@ -157,6 +182,7 @@ export default function Page() {
         onToggle={toggle}
         onSelectAll={selectAll}
         onIngest={ingest}
+        onUpload={upload}
         busy={busy}
         status={ingestStatus}
       />

@@ -46,6 +46,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   min-height: 0;
   overflow: hidden;
 }
+.panel.dragging { outline: 2px dashed var(--accent); outline-offset: -4px; }
 
 .panel-head {
   padding: 14px 16px 10px;
@@ -97,7 +98,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--muted);
 }
 
-.actions { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.actions { padding: 10px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.actions .btn:last-child { flex: 1; }
 
 .btn {
   background: var(--accent);

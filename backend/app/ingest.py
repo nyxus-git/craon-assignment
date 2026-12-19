@@ -48,17 +48,25 @@ class Ingestor:
             settings.whisper_model, settings.whisper_device, settings.whisper_compute_type
         )
         self.root = Path(settings.ingest_dir)
+        self.uploads_root = Path(settings.data_dir) / "uploads"
         self.frames_root = Path(settings.data_dir) / "frames"
 
     # ------------------------------------------------------------------ scan
     def scan(self) -> list[Path]:
-        if not self.root.exists():
-            return []
-        found = []
-        for path in sorted(self.root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in (IMAGE_EXT | VIDEO_EXT | AUDIO_EXT):
-                found.append(path)
-        return found
+        return [path for path, _ in self.scan_entries()]
+
+    def scan_entries(self) -> list[tuple[Path, str]]:
+        entries: list[tuple[Path, str]] = []
+        allowed = IMAGE_EXT | VIDEO_EXT | AUDIO_EXT
+        if self.root.exists():
+            for path in sorted(self.root.rglob("*")):
+                if path.is_file() and path.suffix.lower() in allowed:
+                    entries.append((path, str(path.relative_to(self.root))))
+        if self.uploads_root.exists():
+            for path in sorted(self.uploads_root.rglob("*")):
+                if path.is_file() and path.suffix.lower() in allowed:
+                    entries.append((path, f"uploads/{path.relative_to(self.uploads_root)}"))
+        return entries
 
     def modality(self, path: Path) -> str:
         suffix = path.suffix.lower()
@@ -69,14 +77,19 @@ class Ingestor:
         return "audio"
 
     # ------------------------------------------------------------------- run
-    def run(self, job_id: str | None = None, force: bool = False) -> dict[str, Any]:
+    def run(
+        self,
+        job_id: str | None = None,
+        force: bool = False,
+        targets: list[tuple[Path, str]] | None = None,
+    ) -> dict[str, Any]:
         job_id = job_id or uuid.uuid4().hex[:12]
         started = time.time()
-        files = self.scan()
+        entries = targets if targets is not None else self.scan_entries()
         job: dict[str, Any] = {
             "job_id": job_id,
             "status": "running",
-            "total": len(files),
+            "total": len(entries),
             "done": 0,
             "current": None,
             "errors": [],
@@ -84,8 +97,7 @@ class Ingestor:
         }
         self.store.set_job(job_id, job)
 
-        for path in files:
-            rel = str(path.relative_to(self.root))
+        for path, rel in entries:
             job["current"] = rel
             self.store.set_job(job_id, job)
             try:

@@ -57,8 +57,7 @@ make down        # stop
 make clean       # stop and delete volumes (index, models, conversations)
 ```
 
-To add your own media, drop files into `samples/` (or point `INGEST_DIR` at
-another folder in `docker-compose.yml`) and press **Rescan folder**.
+To add your own media, click **Upload files** (or drag and drop) in the sidebar to store files locally in `/data/uploads` (`app_data` volume), or drop files into `samples/` (or point `INGEST_DIR` at another folder in `docker-compose.yml`) and press **Rescan**.
 
 ### Providers
 
@@ -228,6 +227,7 @@ ffmpeg plus a local TTS, so nothing copyrighted ships here. Rebuild them with
 | `POST` | `/api/chat` | ask a question, optionally scoped to `media_ids` |
 | `POST` | `/api/chat/{thread_id}/approval` | approve or reject a pending action |
 | `GET` | `/api/media` | what is indexed |
+| `POST` | `/api/upload` | upload local media files into `/data/uploads` and index them |
 | `POST` | `/api/ingest` | rescan the folder |
 | `GET` | `/api/ingest/{job_id}` | ingest progress |
 | `GET` | `/api/threads`, `/api/threads/{id}` | conversation history |
