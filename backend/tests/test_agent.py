@@ -147,3 +147,37 @@ def test_citations_that_were_not_retrieved_are_dropped(library, settings):
     state = run_turn(graph, library, settings, "t7", "what is wrong with the pump?")
     assert state["citation_ids"] == ["c-audio"]
     assert any("dropped" in line for line in state["trace"])
+
+
+class UngroundedWithCitationsProvider(FakeProvider):
+    """Returns grounded=False while still emitting citations."""
+
+    def answer(self, question, context, history):
+        return AnswerResult(answer="I don't know.", citations=["c-audio"], grounded=False)
+
+
+def test_ungrounded_answer_drops_citations_and_returns_unknown(library, settings):
+    provider = UngroundedWithCitationsProvider(settings)
+    graph = build_graph(library, provider, settings)
+    state = run_turn(graph, library, settings, "t8", "what is wrong with the pump?")
+    assert state["status"] == "unknown"
+    assert state["citation_ids"] == []
+
+
+class BadFilterProvider(FakeProvider):
+    """Emits a wrong media_filter so retrieval falls back to the user's scope."""
+
+    def classify(self, question, history, catalog):
+        from app.providers import Classification
+
+        return Classification(intent="search", reason="guess", media_filter=["images/lab_bench.png"])
+
+
+def test_router_media_filter_respects_user_scope_and_falls_back(library, settings):
+    provider = BadFilterProvider(settings)
+    graph = build_graph(library, provider, settings)
+    state = run_turn(
+        graph, library, settings, "t9", "what is wrong with the pump?", media_ids=["m-audio"]
+    )
+    assert state["status"] == "ok"
+    assert state["citation_ids"] == ["c-audio"]

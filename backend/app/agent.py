@@ -117,15 +117,19 @@ def build_graph(store: Store, provider: Provider, settings: Settings):
 
     def retrieve(state: AgentState) -> dict[str, Any]:
         trace = list(state.get("trace") or [])
-        media_ids = state.get("media_ids")
+        base_media_ids = state.get("media_ids")
+        media_ids = base_media_ids
+        filtered_by_router = False
         if state.get("media_filter"):
             scoped = []
+            allowed = set(base_media_ids) if base_media_ids else None
             for rel in state["media_filter"]:
                 doc = store.get_media_by_path(rel)
-                if doc:
+                if doc and (allowed is None or doc["media_id"] in allowed):
                     scoped.append(doc["media_id"])
             if scoped:
                 media_ids = scoped
+                filtered_by_router = True
 
         # Follow-ups ("what about the second one?") are too thin to embed on
         # their own, so fold in the previous question.
@@ -144,6 +148,16 @@ def build_graph(store: Store, provider: Provider, settings: Settings):
             top_k=settings.top_k,
             min_score=settings.min_score,
         )
+        if not hits and filtered_by_router:
+            trace.append("retrieve: router media_filter had 0 hits, retrying unfiltered")
+            hits = search(
+                store,
+                provider,
+                query,
+                media_ids=base_media_ids,
+                top_k=settings.top_k,
+                min_score=settings.min_score,
+            )
         trace.append(f"retrieve: {len(hits)} chunks above {settings.min_score}")
         return {"retrieved": hits, "trace": trace}
 
@@ -160,8 +174,8 @@ def build_graph(store: Store, provider: Provider, settings: Settings):
         if invented:
             trace.append(f"answer: dropped {invented} citation(s) not in the retrieved set")
 
-        if not valid:
-            trace.append("answer: no verifiable citation -> unknown")
+        if not result.grounded or not valid or result.answer.strip().lower().startswith("i don't know"):
+            trace.append("answer: ungrounded or no verifiable citation -> unknown")
             return {
                 "answer": (
                     "I don't know. I found nothing in your media that supports an answer to that."

@@ -50,9 +50,12 @@ def extract_frames(
     frames: list[dict[str, Any]] = []
     if duration_s <= 0:
         return frames
-    count = min(max_frames, max(1, int(duration_s // interval_s) + 1))
+    step = interval_s
+    if duration_s > interval_s * max_frames and max_frames > 0:
+        step = duration_s / max_frames
+    count = min(max_frames, max(1, int(duration_s // step) + 1))
     for index in range(count):
-        t = index * interval_s
+        t = index * step
         if t >= duration_s:
             break
         dest = out_dir / f"{index:04d}.jpg"

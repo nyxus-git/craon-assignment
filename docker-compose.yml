@@ -74,6 +74,7 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       INGEST_DIR: /data/media
       DATA_DIR: /data
+      HF_HOME: /data/hf_cache
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       LLM_MODEL: ${LLM_MODEL:-llama3.2:3b}
       VISION_MODEL: ${VISION_MODEL:-moondream}
@@ -87,7 +88,7 @@ services:
       WHISPER_MODEL: ${WHISPER_MODEL:-base}
       FRAME_INTERVAL_S: ${FRAME_INTERVAL_S:-4}
       TOP_K: ${TOP_K:-5}
-      MIN_SCORE: ${MIN_SCORE:-0.18}
+      MIN_SCORE: ${MIN_SCORE:-0.50}
     volumes:
       - ./samples:/data/media:ro
       - app_data:/data

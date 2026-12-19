@@ -2,15 +2,15 @@
   "summary": {
     "mode": "api",
     "questions": 11,
-    "passed": 6,
-    "citation_accuracy": 0.545,
+    "passed": 11,
+    "citation_accuracy": 1.0,
     "latency_ms": {
-      "p50": 9180,
-      "p95": 19364,
-      "max": 19364,
-      "mean": 9145
+      "p50": 7743,
+      "p95": 11070,
+      "max": 11070,
+      "mean": 7971
     },
-    "ran_at": "2026-12-17T17:55:08"
+    "ran_at": "2026-12-19T06:27:15"
   },
   "rows": [
     {
@@ -25,7 +25,7 @@
       "status": "ok",
       "passed": true,
       "detail": "video/inspection_clip.mp4 @ 0s",
-      "latency_ms": 19364,
+      "latency_ms": 11070,
       "answer": "Defect found",
       "citations": [
         {
@@ -47,12 +47,17 @@
         "t_start": 3,
         "t_end": 12
       },
-      "status": "clarify",
-      "passed": false,
-      "detail": "no citations (status=clarify)",
-      "latency_ms": 5213,
-      "answer": "Is the belt tension checked during the inspection process?",
-      "citations": []
+      "status": "ok",
+      "passed": true,
+      "detail": "video/inspection_clip.mp4 @ 0s",
+      "latency_ms": 9410,
+      "answer": "At 6 seconds",
+      "citations": [
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 0.0
+        }
+      ]
     },
     {
       "id": "q03",
@@ -66,12 +71,16 @@
       "status": "ok",
       "passed": true,
       "detail": "video/inspection_clip.mp4 @ 10s",
-      "latency_ms": 9180,
+      "latency_ms": 9396,
       "answer": "The belt is stopped.",
       "citations": [
         {
           "rel_path": "video/inspection_clip.mp4",
           "start_s": 10.48
+        },
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 20.0
         }
       ]
     },
@@ -85,14 +94,14 @@
         "t_end": 16
       },
       "status": "ok",
-      "passed": false,
-      "detail": "cited images/warehouse_shelf.png@None",
-      "latency_ms": 12340,
-      "answer": "Personal Protective Equipment (PPE)",
+      "passed": true,
+      "detail": "video/training_clip.mp4 @ 0s",
+      "latency_ms": 9648,
+      "answer": "high visibility",
       "citations": [
         {
-          "rel_path": "images/warehouse_shelf.png",
-          "start_s": null
+          "rel_path": "video/training_clip.mp4",
+          "start_s": 0.0
         }
       ]
     },
@@ -105,12 +114,21 @@
         "t_start": 0,
         "t_end": 10
       },
-      "status": "unknown",
-      "passed": false,
-      "detail": "no citations (status=unknown)",
-      "latency_ms": 10953,
-      "answer": "I don't know. I found nothing in your media that supports an answer to that.",
-      "citations": []
+      "status": "ok",
+      "passed": true,
+      "detail": "audio/standup_notes.m4a @ 0s",
+      "latency_ms": 7743,
+      "answer": "vibration above the limit",
+      "citations": [
+        {
+          "rel_path": "audio/standup_notes.m4a",
+          "start_s": 0.0
+        },
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 10.48
+        }
+      ]
     },
     {
       "id": "q06",
@@ -122,17 +140,13 @@
         "t_end": 16
       },
       "status": "ok",
-      "passed": false,
-      "detail": "cited video/training_clip.mp4@12.0, video/training_clip.mp4@0.0",
-      "latency_ms": 10278,
-      "answer": "I don't know",
+      "passed": true,
+      "detail": "audio/standup_notes.m4a @ 0s",
+      "latency_ms": 7696,
+      "answer": "Friday at 9",
       "citations": [
         {
-          "rel_path": "video/training_clip.mp4",
-          "start_s": 12.0
-        },
-        {
-          "rel_path": "video/training_clip.mp4",
+          "rel_path": "audio/standup_notes.m4a",
           "start_s": 0.0
         }
       ]
@@ -147,7 +161,7 @@
       "status": "ok",
       "passed": true,
       "detail": "images/warehouse_shelf.png (whole file)",
-      "latency_ms": 7317,
+      "latency_ms": 7135,
       "answer": "Shelf 12",
       "citations": [
         {
@@ -166,9 +180,13 @@
       "status": "ok",
       "passed": true,
       "detail": "images/lab_bench.png (whole file)",
-      "latency_ms": 6372,
+      "latency_ms": 7683,
       "answer": "20 Dec",
       "citations": [
+        {
+          "rel_path": "images/lab_bench.png",
+          "start_s": null
+        },
         {
           "rel_path": "images/lab_bench.png",
           "start_s": null
@@ -185,12 +203,16 @@
       "status": "ok",
       "passed": true,
       "detail": "images/delivery_van.png (whole file)",
-      "latency_ms": 9999,
+      "latency_ms": 9281,
       "answer": "Delivery Van 42",
       "citations": [
         {
           "rel_path": "images/delivery_van.png",
           "start_s": null
+        },
+        {
+          "rel_path": "video/inspection_clip.mp4",
+          "start_s": 10.48
         }
       ]
     },
@@ -200,11 +222,11 @@
       "expected": {
         "kind": "no_answer"
       },
-      "status": "clarify",
-      "passed": false,
-      "detail": "status=clarify, 0 citation(s)",
-      "latency_ms": 3601,
-      "answer": "What is the name of the country that France is a part of?",
+      "status": "unknown",
+      "passed": true,
+      "detail": "said it does not know",
+      "latency_ms": 5319,
+      "answer": "I don't know. Nothing in the 6 indexed file(s) answers that, and I won't guess.",
       "citations": []
     },
     {
@@ -216,7 +238,7 @@
       "status": "clarify",
       "passed": true,
       "detail": "asked for clarification",
-      "latency_ms": 5987,
+      "latency_ms": 3308,
       "answer": "What is the media item that is not listed?",
       "citations": []
     }

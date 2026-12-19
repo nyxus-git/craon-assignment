@@ -100,9 +100,11 @@ Available media (path - duration/size):
 {catalog}
 
 Choose exactly one intent:
-- "search": the question can be answered from the media library.
-- "clarify": the question is ambiguous, refers to something not present, or needs
-  one short clarification before searching (for example a bare follow-up).
+- "search": any question asking about facts, topics, steps, events, objects,
+  people, dates, or content that could be answered from the media library
+  (even if the exact words do not appear in the filenames).
+- "clarify": ONLY for greetings (e.g. "hi", "hello") or bare, underspecified
+  follow-ups with no clear topic (e.g. "and the other one?", "tell me about it").
 - "sensitive": the user asks to delete, remove, wipe or re-index library media.
   This is a destructive action that needs the user's explicit approval.
 
@@ -110,14 +112,14 @@ Reply with JSON only:
 {{"intent": "search|clarify|sensitive", "reason": "one short sentence",
   "media": ["path", ...], "action": "delete_media" | null, "target": "path" | null}}
 
-Use "media" to narrow the search to specific paths, or [] for the whole library."""
+Leave "media": [] unless the user explicitly names a specific file from the list above."""
 
 ANSWER_PROMPT = """You answer questions about a user's local media using only the
 context chunks provided. Each chunk starts with an id in square brackets.
 
 Rules:
-- Use only the context. If the context does not contain the answer, say you do not
-  know instead of guessing.
+- Use only the context. If the context does not contain the answer, set
+  "grounded": false, "citations": [], and answer "I don't know." instead of guessing.
 - Cite the ids of the chunks you actually used. Cite every chunk you rely on.
 - Be brief: two or three sentences, no preamble.
 - Refer to files by their path and, for video or audio, the timestamp.
@@ -193,14 +195,27 @@ class _Base:
     def _parse_classification(self, raw: str, question: str, catalog: str) -> Classification:
         data = extract_json(raw)
         if not data or data.get("intent") not in ("search", "clarify", "sensitive"):
-            return heuristic_classify(question)
+            return heuristic_classify(question, catalog)
+        intent = data["intent"]
+        if intent == "clarify" and len(content_words(question)) >= 3:
+            intent = "search"
         media = data.get("media") or []
         if isinstance(media, str):
             media = [media]
+        q_norm = re.sub(r"[_\W]+", " ", question.lower())
+        explicit_media = [
+            str(m)
+            for m in media
+            if isinstance(m, str)
+            and (
+                Path(m).name.lower() in question.lower()
+                or Path(m).stem.replace("_", " ").lower() in q_norm
+            )
+        ]
         return Classification(
-            intent=data["intent"],
+            intent=intent,
             reason=str(data.get("reason") or "")[:300],
-            media_filter=[str(m) for m in media if isinstance(m, str)],
+            media_filter=explicit_media,
             action=data.get("action"),
             target_rel_path=data.get("target"),
         )

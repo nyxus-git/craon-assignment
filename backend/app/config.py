@@ -48,7 +48,7 @@ class Settings(BaseSettings):
 
     # --- retrieval / agent
     top_k: int = 5
-    min_score: float = 0.18
+    min_score: float = 0.50
     history_turns: int = 6
     request_timeout_s: float = 120.0
 

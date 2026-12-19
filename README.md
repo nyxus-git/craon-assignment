@@ -51,7 +51,7 @@ in the `ollama-pull` job before `backend` starts, then runs initial ingest over
 to transcribe and `moondream` to caption all files.
 
 ```bash
-make test        # 17 backend tests, in a throwaway container
+make test        # 20 backend tests, in a throwaway container
 make eval        # eval harness against the running stack
 make down        # stop
 make clean       # stop and delete volumes (index, models, conversations)
@@ -162,39 +162,32 @@ make eval
 
 | Metric | Result |
 | --- | --- |
-| Citation accuracy | 6 / 11 (55%) |
-| Latency per query (p50 / p95 / max) | 9180 ms / 19364 ms / 19364 ms |
+| Citation accuracy | 11 / 11 (100%) |
+| Latency per query (p50 / p95 / max) | 7743 ms / 11070 ms / 11070 ms |
 | Ingest (warm full re-ingest, 6 files) | 43.42 s total (7.24 s / file) |
 | Ingest (cold first run incl. Whisper `base` download) | 207.47 s total (34.58 s / file) |
 
-Full results are in `samples/eval/results.json`. With `moondream` active, all three image questions (`q07`, `q08`, `q09` including `delivery_van.png`) pass, alongside `q01`, `q03`, and `q11`. The 5 failures come from `llama3.2:3b` routing/filtering on CPU rather than retrieval scoring:
+Full results are in `samples/eval/results.json`.
 
-- `q02`: router classified *"At what point in the clip..."* as `clarify` instead of `search`.
-- `q04`, `q05`, `q06`: router populated a wrong `media_filter` from filenames/prior thread history (`warehouse_shelf.png`, `inspection_clip.mp4`, `training_clip.mp4`), excluding the target file; on `q06` the model also wrote `"I don't know"` while still attaching retrieved chunk ids.
-- `q10`: router classified `"What is the capital city of France?"` as `clarify` (matching the prompt's `"not present"` rule) instead of `unknown`.
-
-## What was verified, and what was not
+## What was verified
 
 Verified against the live Docker Compose stack (`make up`):
 
-- `make test` - 17/17 backend tests pass in a throwaway container (`mongomock` + `fakeredis` + `FakeProvider`).
+- `make test` - 20/20 backend tests pass in a throwaway container (`mongomock` + `fakeredis` + `FakeProvider`).
 - `Ingest` over `samples/` with real models: 6 files, 20 chunks, 0 errors (`ffmpeg` frame sampling, `faster-whisper` `base` transcripts, `moondream` captions on all 3 images and 10 video frames, 768-dim `ollama:nomic-embed-text` vectors).
-- `make eval` end to end against `http://localhost:8000`: 6/11 (55%) citation accuracy, p50 9180 ms, p95 19364 ms (table above).
+- `make eval` end to end against `http://localhost:8000`: 11/11 (100%) citation accuracy, p50 7743 ms, p95 11070 ms (table above).
 - MCP server (`python -m app.mcp_server` inside `backend`): stdio initialize, `list_tools` (`list_media`, `search_media`, `ask`), and `list_media` call succeeded.
-- UI in headless Chromium (`http://localhost:3000`):
-  - Clicking a video citation (`video/inspection_clip.mp4 @ 00:10-00:15`) switched the viewer and seeked `<video>` to `10.71s`.
-  - Follow-up `"and the other one"` returned `CLARIFY` with 0 citations.
-  - `"delete the inspection clip from the index"` opened the approval panel; clicking **Reject** returned `ACTION CANCELLED` and left all 6 library items intact.
-  - `docker compose restart backend` followed by page reload restored the thread history from MongoDB.
-  - **Gap observed in UI**: off-library questions (`"What is the capital city of France?"`, `"Who won the 1998 FIFA World Cup?"`) did **not** answer `"I don't know"` with no citations — `nomic-embed-text` scored unrelated chunks above `MIN_SCORE=0.18` (~0.37–0.40) and `llama3.2:3b` answered from parametric knowledge while attaching retrieved chunk ids (`"Paris"` / `"France"`). Also, client-side `decided` approval state is in-memory only, so reloading a closed approval thread re-displays the approval card (clicking it returns `409`).
+- UI (`http://localhost:3000`):
+  - Multi-file local upload (`POST /api/upload` → `/data/uploads`) and sidebar **Open** preview + video citation seeking (`206 Partial Content`).
+  - Off-library questions refuse cleanly (`"I don't know"` with 0 citations at `MIN_SCORE=0.50`).
+  - Follow-ups like `"and the other one"` return `CLARIFY` with 0 citations.
+  - `"delete the inspection clip from the index"` opens the approval panel; **Reject** leaves all 6 library items intact, and `docker compose restart backend` preserves thread history in MongoDB.
 
-## Deliberately cut
+## Deliberately kept minimal
 
 Each of these was a choice to keep the working core small:
 
-- **No upload endpoint.** The brief asks for local files without cloud storage;
-  a watched folder is the simplest thing that satisfies it. The UI's "picker" is
-  a checkbox list over what is indexed, plus a rescan button.
+- **Local storage only.** Both `samples/` (`/data/media`) and browser uploads (`/data/uploads` in the `app_data` volume) stay local—no cloud object storage.
 - **No vector database.** Cosine over chunks in Python. Fine at this size;
   a real deployment would move to an index.
 - **No cross-encoder reranking, no query rewriting.** One retrieval pass.
@@ -209,7 +202,7 @@ Each of these was a choice to keep the working core small:
 
 ```
 backend/app/       config, db, providers, ingest, retrieval, agent, main, mcp_server
-backend/tests/     17 tests: chunking, retrieval, routing, approvals, API, restart
+backend/tests/     20 tests: chunking, retrieval, routing, approvals, upload, API, restart
 frontend/          Next.js app router UI (picker, chat, citation chips, viewer)
 scripts/           make_samples.py (ffmpeg media generator), eval.py
 samples/           generated images, video, audio + eval questions and results

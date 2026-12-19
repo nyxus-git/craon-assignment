@@ -4,22 +4,30 @@ import { useEffect, useRef } from "react";
 import { frameUrl, mediaUrl } from "@/lib/api";
 import type { Citation } from "@/lib/types";
 
-export function MediaViewer({ citation }: { citation: Citation | null }) {
+export function MediaViewer({
+  citation,
+  selectSeq = 0,
+}: {
+  citation: Citation | null;
+  selectSeq?: number;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Seek the player to the cited timestamp whenever a citation is clicked.
+  // Seek the player to the cited timestamp whenever a citation or preview is selected.
   useEffect(() => {
     if (!citation || citation.start_s == null) return;
     const media = citation.modality === "video" ? videoRef.current : audioRef.current;
     if (!media) return;
+    const targetTime = citation.start_s ?? 0;
     const seek = () => {
-      media.currentTime = citation.start_s ?? 0;
+      media.currentTime = targetTime;
       void media.play().catch(() => undefined);
     };
     if (media.readyState >= 1) seek();
     else media.addEventListener("loadedmetadata", seek, { once: true });
-  }, [citation]);
+    return () => media.removeEventListener("loadedmetadata", seek);
+  }, [citation, selectSeq]);
 
   if (!citation) {
     return (
@@ -39,11 +47,12 @@ export function MediaViewer({ citation }: { citation: Citation | null }) {
           <img src={mediaUrl(citation.rel_path)} alt={citation.rel_path} />
         )}
         {citation.modality === "video" && (
-          <video ref={videoRef} src={mediaUrl(citation.rel_path)} controls preload="metadata" />
+          <video key={citation.rel_path} ref={videoRef} src={mediaUrl(citation.rel_path)} controls preload="metadata" />
         )}
         {citation.modality === "audio" && (
           <div style={{ width: "100%" }}>
             <audio
+              key={citation.rel_path}
               ref={audioRef}
               src={mediaUrl(citation.rel_path)}
               controls

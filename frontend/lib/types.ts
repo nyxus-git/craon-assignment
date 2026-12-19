@@ -65,3 +65,14 @@ export interface StoredMessage {
   approval?: PendingApproval | null;
   latency_ms?: number;
 }
+
+export interface IngestProgress {
+  phase: "uploading" | "processing";
+  percent: number;
+  label: string;
+  fileName?: string;
+  filesDone: number;
+  filesTotal: number;
+  elapsedS: number;
+  etaS: number | null;
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import type { ChatResponse, Citation, MediaItem, PendingApproval, StoredMessage } from "@/lib/types";
+import type { ChatResponse, Citation, IngestProgress, MediaItem, PendingApproval, StoredMessage } from "@/lib/types";
 import { ApprovalCard } from "@/components/ApprovalCard";
 import { CitationChip } from "@/components/CitationChip";
 import { MediaLibrary } from "@/components/MediaLibrary";
@@ -19,10 +19,37 @@ export default function Page() {
   const [busy, setBusy] = useState(false);
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ingestStatus, setIngestStatus] = useState<string | null>(null);
+  const [ingestProgress, setIngestProgress] = useState<IngestProgress | null>(null);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+  const [selectSeq, setSelectSeq] = useState(0);
   const [decided, setDecided] = useState<string[]>([]);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  const openCitation = useCallback((citation: Citation) => {
+    setActiveCitation(citation);
+    setSelectSeq((n) => n + 1);
+  }, []);
+
+  const previewMedia = useCallback(
+    (item: MediaItem) => {
+      const kind = item.modality === "image" ? "image" : item.modality === "audio" ? "transcript" : "frame";
+      openCitation({
+        chunk_id: `preview-${item.media_id}`,
+        media_id: item.media_id,
+        rel_path: item.rel_path,
+        modality: item.modality,
+        kind,
+        url: `/media/${item.rel_path}`,
+        start_s: item.modality === "image" ? null : 0,
+        end_s: item.duration_s ?? null,
+        frame_index: null,
+        thumbnail_url: null,
+        snippet: `Previewing ${item.rel_path} (${item.chunk_count} indexed chunk${item.chunk_count === 1 ? "" : "s"})`,
+        label: item.rel_path,
+      });
+    },
+    [openCitation],
+  );
 
   const loadMedia = useCallback(async () => {
     try {
@@ -81,7 +108,7 @@ export default function Page() {
           latency_ms: response.latency_ms ?? undefined,
         },
       ]);
-      if (response.citations.length) setActiveCitation(response.citations[0]);
+      if (response.citations.length) openCitation(response.citations[0]);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -114,11 +141,29 @@ export default function Page() {
     }
   }
 
-  async function pollIngest(jobId: string) {
-    for (let i = 0; i < 240; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+  async function pollIngest(jobId: string, filesTotal = 1) {
+    const startedAt = Date.now();
+    for (let i = 0; i < 1800; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, i === 0 ? 250 : 1000));
       const job = await api.job(jobId);
-      setIngestStatus(`ingest ${job.status} ${job.done ?? 0}/${job.total ?? 0}`);
+      const total = Number(job.total ?? filesTotal) || 1;
+      const done = Number(job.done ?? 0);
+      const percent = Math.max(0, Math.min(100, Number(job.progress ?? Math.round((done / total) * 100))));
+      const elapsedS = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+      const etaS =
+        percent >= 8 && percent < 100 && elapsedS >= 2
+          ? Math.round((elapsedS * (100 - percent)) / percent)
+          : null;
+      setIngestProgress({
+        phase: "processing",
+        percent,
+        label: String(job.stage ?? `ingest ${job.status}`),
+        fileName: job.current ? String(job.current) : undefined,
+        filesDone: done,
+        filesTotal: total,
+        elapsedS,
+        etaS,
+      });
       if (job.status === "done" || job.status === "error") {
         if (job.status === "error") setError(String(job.error ?? "ingest failed"));
         break;
@@ -130,14 +175,22 @@ export default function Page() {
   async function ingest() {
     setBusy(true);
     setError(null);
-    setIngestStatus("scanning...");
+    setIngestProgress({
+      phase: "processing",
+      percent: 0,
+      label: "scanning folder...",
+      filesDone: 0,
+      filesTotal: Math.max(1, media.length),
+      elapsedS: 0,
+      etaS: null,
+    });
     try {
       const { job_id } = await api.ingest();
-      await pollIngest(job_id);
-      setIngestStatus(null);
+      await pollIngest(job_id, Math.max(1, media.length));
+      setIngestProgress(null);
     } catch (err) {
       setError((err as Error).message);
-      setIngestStatus(null);
+      setIngestProgress(null);
     } finally {
       setBusy(false);
     }
@@ -146,15 +199,47 @@ export default function Page() {
   async function upload(files: FileList) {
     setBusy(true);
     setError(null);
-    setIngestStatus(`uploading ${files.length} file${files.length > 1 ? "s" : ""}...`);
+    const totalFiles = files.length;
+    const uploadStarted = Date.now();
+    setIngestProgress({
+      phase: "uploading",
+      percent: 0,
+      label: `Uploading ${totalFiles} file${totalFiles > 1 ? "s" : ""}...`,
+      filesDone: 0,
+      filesTotal: totalFiles,
+      elapsedS: 0,
+      etaS: null,
+    });
     try {
-      const { job_id } = await api.upload(files);
-      setIngestStatus("indexing uploaded files...");
-      await pollIngest(job_id);
-      setIngestStatus(null);
+      const { job_id } = await api.upload(files, (loaded, total) => {
+        const pct = total > 0 ? Math.round((loaded / total) * 100) : 0;
+        const elapsedS = Math.max(0, Math.round((Date.now() - uploadStarted) / 1000));
+        const etaS = pct >= 5 && pct < 100 && elapsedS >= 1 ? Math.round((elapsedS * (100 - pct)) / pct) : null;
+        const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
+        setIngestProgress({
+          phase: "uploading",
+          percent: pct,
+          label: `Uploading ${mb(loaded)} / ${mb(total)}`,
+          filesDone: 0,
+          filesTotal: totalFiles,
+          elapsedS,
+          etaS,
+        });
+      });
+      setIngestProgress({
+        phase: "processing",
+        percent: 2,
+        label: "starting indexing...",
+        filesDone: 0,
+        filesTotal: totalFiles,
+        elapsedS: 0,
+        etaS: null,
+      });
+      await pollIngest(job_id, totalFiles);
+      setIngestProgress(null);
     } catch (err) {
       setError((err as Error).message);
-      setIngestStatus(null);
+      setIngestProgress(null);
     } finally {
       setBusy(false);
     }
@@ -183,8 +268,9 @@ export default function Page() {
         onSelectAll={selectAll}
         onIngest={ingest}
         onUpload={upload}
+        onPreview={previewMedia}
         busy={busy}
-        status={ingestStatus}
+        progress={ingestProgress}
       />
 
       <main className="chat">
@@ -216,18 +302,22 @@ export default function Page() {
                     <CitationChip
                       key={citation.chunk_id}
                       citation={citation}
-                      onClick={setActiveCitation}
+                      onClick={openCitation}
                     />
                   ))}
                 </div>
               )}
-              {message.approval && !decided.includes(message.approval.approval_id) && (
-                <ApprovalCard
-                  approval={message.approval}
-                  busy={deciding}
-                  onDecide={(approved) => void decide(message.approval as PendingApproval, approved)}
-                />
-              )}
+              {message.approval &&
+                !decided.includes(message.approval.approval_id) &&
+                !messages
+                  .slice(index + 1)
+                  .some((m) => m.status === "action_done" || m.status === "action_cancelled") && (
+                  <ApprovalCard
+                    approval={message.approval}
+                    busy={deciding}
+                    onDecide={(approved) => void decide(message.approval as PendingApproval, approved)}
+                  />
+                )}
               {message.role === "assistant" && message.status && (
                 <div className="msg-meta">
                   <span className="badge">{message.status.replace("_", " ")}</span>
@@ -259,7 +349,7 @@ export default function Page() {
         </div>
       </main>
 
-      <MediaViewer citation={activeCitation} />
+      <MediaViewer citation={activeCitation} selectSeq={selectSeq} />
     </div>
   );
 }

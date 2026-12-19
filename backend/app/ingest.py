@@ -16,7 +16,9 @@ from __future__ import annotations
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+ProgressFn = Callable[[str, int, int], None]
 
 from .config import Settings
 from .db import Store, sha1
@@ -92,19 +94,33 @@ class Ingestor:
             "total": len(entries),
             "done": 0,
             "current": None,
+            "stage": "scanning",
+            "step": 0,
+            "steps": max(1, len(entries)),
+            "progress": 0,
             "errors": [],
             "started_at": started,
         }
         self.store.set_job(job_id, job)
 
+        def update_progress(stage: str, step: int, steps: int) -> None:
+            total = max(1, job["total"])
+            frac = min(1.0, max(0.0, step / max(1, steps)))
+            job["stage"] = stage
+            job["step"] = step
+            job["steps"] = steps
+            job["progress"] = min(99, round(((job["done"] + frac) / total) * 100))
+            self.store.set_job(job_id, job)
+
         for path, rel in entries:
             job["current"] = rel
+            job["stage"] = "starting"
             self.store.set_job(job_id, job)
             try:
                 if not force and self._unchanged(path, rel):
                     job["skipped"] = job.get("skipped", 0) + 1
                 else:
-                    job.setdefault("media", []).append(self.ingest_file(path, rel))
+                    job.setdefault("media", []).append(self.ingest_file(path, rel, update_progress))
             except Exception as exc:  # one bad file must not stop the run
                 job["errors"].append({"rel_path": rel, "error": str(exc)[:400]})
                 self.store.upsert_media(
@@ -120,10 +136,13 @@ class Ingestor:
                     }
                 )
             job["done"] += 1
+            job["progress"] = round((job["done"] / max(1, job["total"])) * 100)
             self.store.set_job(job_id, job)
 
         job["status"] = "done"
         job["current"] = None
+        job["stage"] = "done"
+        job["progress"] = 100
         job["finished_at"] = time.time()
         job["duration_s"] = round(job["finished_at"] - started, 2)
         self.store.set_job(job_id, job)
@@ -138,9 +157,16 @@ class Ingestor:
         return doc.get("size_bytes") == stat.st_size and doc.get("mtime") == round(stat.st_mtime, 3)
 
     # ------------------------------------------------------------------ file
-    def ingest_file(self, path: Path, rel: str) -> dict[str, Any]:
+    def ingest_file(
+        self, path: Path, rel: str, on_progress: ProgressFn | None = None
+    ) -> dict[str, Any]:
+        def step(stage: str, done_n: int, total_n: int) -> None:
+            if on_progress:
+                on_progress(stage, done_n, total_n)
+
         modality = self.modality(path)
         media_id = media_id_for(rel)
+        step("probing media", 0, 2)
         info: dict[str, Any] = {"duration_s": None, "width": None, "height": None, "has_audio": False}
         try:
             info = probe(path)
@@ -151,13 +177,19 @@ class Ingestor:
         chunks: list[dict[str, Any]] = []
 
         if modality == "image":
+            step("describing image (moondream)", 0, 2)
             chunks = self._image_chunks(path, rel, media_id, info, note_parts)
+            embed_step, total_steps = 1, 2
         elif modality == "video":
-            chunks = self._video_chunks(path, rel, media_id, info, note_parts)
+            chunks, total_steps = self._video_chunks(path, rel, media_id, info, note_parts, step)
+            embed_step = total_steps - 1
         else:
+            step("transcribing audio (whisper)", 0, 2)
             chunks = self._audio_chunks(path, rel, media_id, info, note_parts)
+            embed_step, total_steps = 1, 2
 
         if chunks:
+            step("embedding chunks", embed_step, total_steps)
             vectors = embed_texts(self.store, self.provider, [c["text"] for c in chunks])
             name = embedder_name(self.provider)
             for chunk, vector in zip(chunks, vectors):
@@ -213,11 +245,18 @@ class Ingestor:
         ]
 
     def _video_chunks(
-        self, path: Path, rel: str, media_id: str, info: dict[str, Any], notes: list[str]
-    ) -> list[dict[str, Any]]:
+        self,
+        path: Path,
+        rel: str,
+        media_id: str,
+        info: dict[str, Any],
+        notes: list[str],
+        step: ProgressFn,
+    ) -> tuple[list[dict[str, Any]], int]:
         chunks: list[dict[str, Any]] = []
         duration = float(info["duration_s"] or 0.0)
 
+        step("sampling frames (ffmpeg)", 0, 4)
         frames = extract_frames(
             path,
             self.frames_root / media_id,
@@ -225,7 +264,10 @@ class Ingestor:
             self.settings.max_frames_per_video,
             duration,
         )
-        for frame in frames:
+        has_audio = bool(info.get("has_audio"))
+        total_steps = 1 + len(frames) + (1 if has_audio else 0) + 1
+        for idx, frame in enumerate(frames):
+            step(f"captioning frame {idx + 1}/{len(frames)} (moondream)", 1 + idx, total_steps)
             caption = self._describe(frame["path"]) if self.settings.describe_frames else None
             if caption is None:
                 caption = "Frame sampled from the video."
@@ -241,9 +283,10 @@ class Ingestor:
                 }
             )
 
-        if info.get("has_audio"):
+        if has_audio:
+            step("transcribing audio (whisper)", 1 + len(frames), total_steps)
             chunks.extend(self._transcript_chunks(path, rel, "video", notes))
-        return chunks
+        return chunks, total_steps
 
     def _audio_chunks(
         self, path: Path, rel: str, media_id: str, info: dict[str, Any], notes: list[str]
